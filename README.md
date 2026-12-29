@@ -32,10 +32,12 @@ Database settings live in `src/main/resources/application.properties`:
 
 ```properties
 spring.application.name=journal-app
-spring.data.mongodb.host=localhost
-spring.data.mongodb.port=27017
-spring.data.mongodb.database=journaldb
+server.port=${PORT:8080}
+spring.data.mongodb.uri=${MONGODB_URI:mongodb://localhost:27017/journaldb}
+app.cors.allowed-origins=${CORS_ALLOWED_ORIGINS:*}
 ```
+
+Without environment variables, the app runs locally on port `8080` and connects to `mongodb://localhost:27017/journaldb`.
 
 ## Running Locally
 
@@ -116,16 +118,40 @@ curl -X POST http://localhost:8080/journal \
 curl http://localhost:8080/journal
 ```
 
+## Deploying (Frontend on Vercel + Backend on Render/Railway)
+
+Vercel serves static sites and serverless functions, not Spring Boot (Java) servers. To deploy the full stack:
+
+1. **Database — MongoDB Atlas**
+   - Create a free `M0` cluster on [MongoDB Atlas](https://www.mongodb.com/atlas).
+   - Add a database user and allow network access (`0.0.0.0/0` for Render/Railway dynamic IPs).
+   - Copy your connection string (`mongodb+srv://<user>:<password>@<cluster>/journaldb?retryWrites=true&w=majority`).
+
+2. **Backend — Render or Railway (via `Dockerfile`)**
+   - Connect this GitHub repository as a **Web Service** using Docker (auto-detects `Dockerfile`).
+   - Set environment variables:
+     - `MONGODB_URI` = your MongoDB Atlas connection string
+     - `CORS_ALLOWED_ORIGINS` = your Vercel site URL (e.g. `https://your-app.vercel.app`) once deployed (defaults to `*`)
+   - Copy the deployed backend URL (e.g. `https://journal-api.onrender.com`).
+
+3. **Frontend — Vercel**
+   - `vercel.json` is already configured to serve `src/main/resources/static` directly.
+   - Set `window.JOURNAL_API_ORIGIN` in `src/main/resources/static/config.js` to your backend URL (no trailing slash), then commit and push to trigger Vercel redeploy.
+
 ## Project Structure
 
 ```text
 journal-app/
+├── Dockerfile
+├── vercel.json
 ├── pom.xml
 ├── mvnw / mvnw.cmd
 └── src/
     ├── main/
     │   ├── java/net/hiteshchoudhary/journal/app/
     │   │   ├── JournalApplication.java
+    │   │   ├── config/
+    │   │   │   └── CorsConfig.java
     │   │   ├── controller/
     │   │   │   ├── HealthCheck.java
     │   │   │   ├── JournalEntryController.java     # In-memory v1 (/_journal)
@@ -139,6 +165,7 @@ journal-app/
     │   └── resources/
     │       ├── application.properties
     │       └── static/
+    │           ├── config.js
     │           ├── index.html
     │           ├── styles.css
     │           └── app.js

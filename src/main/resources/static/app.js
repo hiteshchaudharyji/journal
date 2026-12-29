@@ -1,7 +1,9 @@
 (() => {
   "use strict";
 
-  const API_BASE = "/journal";
+  const API_ORIGIN = (window.JOURNAL_API_ORIGIN || "").replace(/\/+$/, "");
+  const API_BASE = `${API_ORIGIN}/journal`;
+  const HEALTH_URL = `${API_ORIGIN}/health-check`;
 
   const state = {
     entries: [],
@@ -312,7 +314,7 @@
 
   async function checkHealth() {
     try {
-      const res = await fetch("/health-check", { cache: "no-store" });
+      const res = await fetch(HEALTH_URL, { cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       els.statusDot.className = "status-dot is-ok";
       els.statusLabel.textContent = "Server online";
@@ -339,7 +341,13 @@
       renderSidebar();
       renderMainPane();
     } catch (err) {
-      showError("Could not load entries from the server. Check that Spring Boot and MongoDB are running.");
+      const isRemoteUnconfigured =
+        !API_ORIGIN && !["localhost", "127.0.0.1"].includes(window.location.hostname);
+      showError(
+        isRemoteUnconfigured
+          ? "Backend URL is not configured. Set window.JOURNAL_API_ORIGIN in src/main/resources/static/config.js to your deployed Spring Boot URL."
+          : "Could not load entries from the server. Check that Spring Boot and MongoDB are running."
+      );
       els.entryList.innerHTML = `<div class="list-empty">Unable to reach /journal</div>`;
       state.activeId = null;
       state.isComposingNew = false;
